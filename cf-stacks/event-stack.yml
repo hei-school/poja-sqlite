@@ -4,13 +4,15 @@ Description: poja-sqlite - Event
 Parameters:
   Env:
     Type: String
+  Prefix:
+    Type: String
 
 Resources:
   MailboxQueue:
     Type: AWS::SQS::Queue
     Properties:
-      QueueName: !Join ['' , [!Ref Env , -poja-sqlite]]
-      VisibilityTimeout: 601
+      QueueName: !Join ['' , [!Ref Env , -, !Ref Prefix, -poja-sqlite]]
+      VisibilityTimeout: 601 #note(sqs-visibility): WorkerFunction.Timeout + 1
       RedrivePolicy:
         deadLetterTargetArn: !GetAtt DeadLetterQueue.Arn
         maxReceiveCount: 5
@@ -19,7 +21,7 @@ Resources:
   DeadLetterQueue:
     Type: AWS::SQS::Queue
     Properties:
-      QueueName:  !Join ['' , [!Ref Env , -poja-sqlite-dl]]
+      QueueName:  !Join ['' , [!Ref Env , -, !Ref Prefix, -poja-sqlite-dl]]
       SqsManagedSseEnabled: false
 
   MailboxQueuePolicy:
@@ -69,65 +71,65 @@ Resources:
   MailboxQueueSSM:
     Type: AWS::SSM::Parameter
     Properties:
-      Name: !Join ['' , [/poja-sqlite/ , !Ref Env , /sqs/mailbox-queue-url]]
+      Name: !Join ['' , [/poja-sqlite/ , !Ref Env , /, !Ref Prefix, /sqs/mailbox-queue-url]]
       Type: String
       Value: !Ref MailboxQueue
 
   MailboxQueueSSMArn:
     Type: AWS::SSM::Parameter
     Properties:
-      Name: !Join ['' , [/poja-sqlite/ , !Ref Env , /sqs/mailbox-queue-arn]]
+      Name: !Join ['' , [/poja-sqlite/ , !Ref Env , /, !Ref Prefix, /sqs/mailbox-queue-arn]]
       Type: String
       Value: !GetAtt MailboxQueue.Arn
 
   DeadLetterQueueSSM:
     Type: AWS::SSM::Parameter
     Properties:
-      Name: !Join ['' , [/poja-sqlite/ , !Ref Env , /sqs/dead-letter-queue-url]]
+      Name: !Join ['' , [/poja-sqlite/ , !Ref Env , /, !Ref Prefix, /sqs/dead-letter-queue-url]]
       Type: String
       Value: !Ref DeadLetterQueue
 
   DeadLetterQueueArnSSM:
     Type: AWS::SSM::Parameter
     Properties:
-      Name: !Join [ '' , [ /poja-sqlite/ , !Ref Env , /sqs/dead-letter-queue-arn ] ]
+      Name: !Join [ '' , [ /poja-sqlite/ , !Ref Env , /, !Ref Prefix, /sqs/dead-letter-queue-arn ] ]
       Type: String
       Value: !GetAtt DeadLetterQueue.Arn
 
   EventBridgeBus:
     Type: AWS::Events::EventBus
     Properties:
-      Name: !Join ['', [!Ref Env, -poja-sqlite]]
+      Name: !Join ['', [!Ref Env, -, !Ref Prefix, -poja-sqlite]]
 
   EventBridgeArchive:
     Type: AWS::Events::Archive
     Properties:
-      ArchiveName: !Join ['', [!Ref Env, -poja-sqlite, -archive]]
+      ArchiveName: !Join ['', [!Ref Env, -, !Ref Prefix, -poja-sqlite, -archive]]
       SourceArn: !GetAtt EventBridgeBus.Arn
 
   EventBridgeRule:
     Type: AWS::Events::Rule
     Properties:
-      Name: !Join ['', [!Ref Env, -poja-sqlite, -from-api-to-api]]
+      Name: !Join ['', [!Ref Env, -, !Ref Prefix, -poja-sqlite, -from-api-to-api]]
       EventBusName: !GetAtt EventBridgeBus.Name
       EventPattern:
         source:
           - com.company.base
       Targets:
         - Arn: !GetAtt MailboxQueue.Arn
-          Id: !Join ['', [!Ref Env, -poja-sqlite, -api-mailbox]]
+          Id: !Join ['', [!Ref Env, -, !Ref Prefix, -poja-sqlite, -api-mailbox]]
 
   EventBridgeBusNameSSM:
     Type: AWS::SSM::Parameter
     Properties:
-      Name: !Join ['',[/poja-sqlite/ , !Ref Env , /eventbridge/bus-name]]
+      Name: !Join ['',[/poja-sqlite/ , !Ref Env , /, !Ref Prefix, /eventbridge/bus-name]]
       Type: String
       Value: !GetAtt EventBridgeBus.Name
 
   EventBridgeBusArnSSM:
     Type: AWS::SSM::Parameter
     Properties:
-      Name: !Join [ '',[ /poja-sqlite/ , !Ref Env , /eventbridge/bus-arn ] ]
+      Name: !Join [ '',[ /poja-sqlite/ , !Ref Env , /, !Ref Prefix, /eventbridge/bus-arn ] ]
       Type: String
       Value: !GetAtt EventBridgeBus.Arn
 
